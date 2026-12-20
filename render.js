@@ -16,9 +16,14 @@
   function fmtDateLabel(d) {
     return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`;
   }
-  function dayColor(d) {
+  // 日曜と祝日は赤、土曜は青。holidays は "YYYY-MM-DD" の集合（祝日）。祝日が土曜でも赤を優先する。
+  function dayColor(d, holidays) {
     const w = d.getDay();
-    return w === 0 ? "#dc2626" : w === 6 ? "#2563eb" : "#44403c";
+    if (w === 0 || (holidays && holidays.has(dateKey(d)))) return "#dc2626";
+    return w === 6 ? "#2563eb" : "#44403c";
+  }
+  function dateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   // 表示する時間帯の範囲（時・24超あり＝翌日）を決定。
@@ -236,7 +241,7 @@
           const day = bandDays[c];
           const cx = gx + c * colW;
           // 列ヘッダ
-          ctx.fillStyle = dayColor(day.date);
+          ctx.fillStyle = dayColor(day.date, opts.holidays);
           ctx.font = `700 16px ${FONT}`;
           ctx.textAlign = "center";
           ctx.fillText(fmtDateLabel(day.date), cx + colW / 2, topY + 30);
@@ -321,7 +326,7 @@
       // 2列レイアウト：日付を左→右→次の行…と流し込み、縦の伸びを半減
       const drawDayEntry = (dc, x0, ty) => {
         const day = dc.day;
-        ctx.fillStyle = dayColor(day.date);
+        ctx.fillStyle = dayColor(day.date, opts.holidays);
         ctx.font = `700 16px ${FONT}`;
         ctx.fillText(fmtDateLabel(day.date), x0, ty + chipH / 2 + 6);
         let x = x0 + dateColW, cy = ty;

@@ -199,6 +199,8 @@
     $("generateBtn").onclick = generate;
     $("downloadBtn").onclick = download;
     $("shareBtn").onclick = share;
+    $("syncCopyBtn").onclick = syncCopy;
+    $("syncLoadBtn").onclick = syncLoad;
     document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => applyQuick(c.dataset.quick)));
   }
 
@@ -393,6 +395,32 @@
     return { busy, allDayDates };
   }
 
+  // ---------- 祝日（Googleの「日本の祝日」カレンダー） ----------
+  // 日付ラベルを日曜と同じ赤にするために使う。取得に失敗しても画像づくりは止めない。
+  const HOLIDAY_CAL = "ja.japanese#holiday@group.v.calendar.google.com";
+  async function fetchHolidays(rangeStart, rangeEnd) {
+    const set = new Set();
+    try {
+      const min = new Date(rangeStart); min.setHours(0, 0, 0, 0);
+      const max = new Date(rangeEnd); max.setDate(max.getDate() + 2); max.setHours(0, 0, 0, 0);
+      const url =
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(HOLIDAY_CAL)}/events` +
+        `?singleEvents=true&maxResults=250` +
+        `&timeMin=${encodeURIComponent(min.toISOString())}&timeMax=${encodeURIComponent(max.toISOString())}`;
+      const data = await gapi(url);
+      for (const ev of data.items || []) {
+        if (!(ev.start && ev.start.date)) continue; // 祝日は終日予定
+        const end = new Date((ev.end && ev.end.date ? ev.end.date : ev.start.date) + "T00:00:00");
+        let d = new Date(ev.start.date + "T00:00:00");
+        do { set.add(window.FreeBusy.dateKey(d)); d.setDate(d.getDate() + 1); } while (d < end);
+      }
+    } catch (e) {
+      if (e.code === 401) throw e; // 接続切れは通常の流れ（もう一度押してください）へ
+      console.warn("祝日の取得に失敗。赤表示なしで続けます:", e.message);
+    }
+    return set;
+  }
+
   // ---------- 生成 ----------
   async function generate() {
     try {
@@ -410,7 +438,10 @@
       if (!(rangeEnd > rangeStart)) throw new Error("終了は開始より後にしてください。");
 
       const allDayBusy = $("allDayBusy").checked;
-      const { busy, allDayDates } = await fetchBusy(rangeStart, rangeEnd, allDayBusy);
+      const [{ busy, allDayDates }, holidays] = await Promise.all([
+        fetchBusy(rangeStart, rangeEnd, allDayBusy),
+        fetchHolidays(rangeStart, rangeEnd),
+      ]);
 
       saveWork(); saveOff(); saveDayWindow(); saveSettings(); saveCals();
       const dw = dwHours();
@@ -423,7 +454,7 @@
         allDayBusyDates: allDayDates,
       });
       lastDays = days;
-      const pageCount = draw(days, rangeStart, rangeEnd, dw);
+      const pageCount = draw(days, rangeStart, rangeEnd, dw, holidays);
       const total = days.reduce((n, d) => n + d.slots.length, 0);
       setStatus(`完了: ${days.length}日間で空き ${total} 枠${pageCount > 1 ? ` / 画像 ${pageCount} 枚` : ""}`);
     } catch (e) {
@@ -433,7 +464,7 @@
     }
   }
 
-  function draw(days, rangeStart, rangeEnd, dw) {
+  function draw(days, rangeStart, rangeEnd, dw, holidays) {
     dw = dw || dwHours();
     // 1枚 = 最大2段 × 7日。15日以上は等分して複数枚に分ける。
     const pages = window.Renderer.paginate(days);
@@ -459,6 +490,7 @@
         theme: $("theme").value,
         dayStartHour: dw.dayStartHour,
         dayEndHour: dw.dayEndHour,
+        holidays,
         pageIndex: i,
         pageCount: pages.length,
         scale: 4,
@@ -501,6 +533,69 @@
       catch (e) { /* キャンセル */ }
     } else {
       setStatus("この端末は共有に未対応です。保存をお使いください。", true);
+    }
+  }
+
+  // ---------- 設定の引き継ぎ（端末どうしでコピー＆貼り付け） ----------
+  // 引き継ぐのは設定だけ。ログイン情報（トークン・アカウント）は含めない。
+  const SYNC_PREFIX = "FTSET1:";
+  function syncKeys() { return [WORK_KEY, OFF_KEY, DAY_KEY, CAL_KEY, SET_KEY]; }
+  function toB64(str) {
+    let bin = "";
+    new TextEncoder().encode(str).forEach((c) => (bin += String.fromCharCode(c)));
+    return btoa(bin);
+  }
+  function fromB64(b64) {
+    return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+  }
+  function setSyncStatus(msg, isError) {
+    const el = $("syncStatus");
+    el.textContent = msg;
+    el.className = "status" + (isError ? " error" : "");
+  }
+  function buildSyncCode() {
+    // 画面の今の状態を保存してから書き出す（カレンダーは読み込み済みのときだけ。空のまま保存すると選択が消える）
+    saveWork(); saveOff(); saveDayWindow(); saveSettings();
+    if (calendars.length) saveCals();
+    const d = {};
+    for (const k of syncKeys()) {
+      let v = null;
+      try { v = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+      if (v != null) d[k] = v;
+    }
+    return SYNC_PREFIX + toB64(JSON.stringify({ v: 1, d }));
+  }
+  async function syncCopy() {
+    const box = $("syncBox");
+    box.value = buildSyncCode();
+    // クリップボードが応答しない環境でも待ち続けないよう、1.5秒で打ち切って手動コピーの案内に切り替える
+    const copied = await Promise.race([
+      (navigator.clipboard ? navigator.clipboard.writeText(box.value) : Promise.reject()).then(() => true, () => false),
+      new Promise((r) => setTimeout(() => r(false), 1500)),
+    ]);
+    if (copied) {
+      setSyncStatus("設定をコピーしました。もう一方の端末に貼り付けて読み込んでください。");
+    } else {
+      box.focus(); box.select();
+      setSyncStatus("自動でコピーできませんでした。選択した文字を手動でコピーしてください。", true);
+    }
+  }
+  function syncLoad() {
+    try {
+      const raw = $("syncBox").value.trim();
+      if (!raw.startsWith(SYNC_PREFIX)) throw new Error("設定のコードではありません。コピーしたものをそのまま貼り付けてください。");
+      let obj;
+      try { obj = JSON.parse(fromB64(raw.slice(SYNC_PREFIX.length))); }
+      catch (e) { throw new Error("コードを読み取れませんでした。途中で切れていないか確認してください。"); }
+      if (!obj || obj.v !== 1 || !obj.d || typeof obj.d !== "object") throw new Error("このコードは読み込めない形式です。");
+      const allowed = new Set(syncKeys());
+      const keys = Object.keys(obj.d).filter((k) => allowed.has(k) && obj.d[k] != null && typeof obj.d[k] === "object");
+      if (!keys.length) throw new Error("読み込める設定が入っていませんでした。");
+      if (!confirm("この端末の設定を、貼り付けた設定で置き換えます。よろしいですか？")) return;
+      keys.forEach((k) => localStorage.setItem(k, JSON.stringify(obj.d[k])));
+      location.reload(); // 画面は保存された設定から組み立て直す
+    } catch (e) {
+      setSyncStatus(e.message, true);
     }
   }
 
