@@ -20,14 +20,22 @@
     setupWorkDefaults();
     bindUI();
 
+    // 前回のトークンが有効なら、Googleの読み込みを待たずに接続済みにする
+    restoreToken();
+
     // GIS 読み込み待ち
     waitForGoogle().then(() => {
       if (!ok) return;
-      tokenClient = google.accounts.oauth2.initTokenClient({
+      const tcfg = {
         client_id: cfg.GOOGLE_CLIENT_ID,
         scope: SCOPES,
         callback: onToken,
-      });
+        error_callback: onAuthError,
+      };
+      let hint = null;
+      try { hint = localStorage.getItem(HINT_KEY); } catch (e) {}
+      if (hint) tcfg.hint = hint; // 前回のアカウントを伝えて、アカウント選択を省く
+      tokenClient = google.accounts.oauth2.initTokenClient(tcfg);
     });
   }
 
@@ -181,7 +189,7 @@
 
   // ---------- UI バインド ----------
   function bindUI() {
-    $("signInBtn").onclick = () => tokenClient && tokenClient.requestAccessToken({ prompt: "" });
+    $("signInBtn").onclick = () => requestToken().catch((e) => setStatus(e.message, true));
     $("signOutBtn").onclick = signOut;
     $("dayStart").onchange = saveDayWindow;
     $("dayEnd").onchange = saveDayWindow;
@@ -210,26 +218,100 @@
   }
 
   // ---------- 認証 ----------
-  function onToken(resp) {
-    if (resp.error) { setStatus("認証に失敗しました: " + resp.error, true); return; }
-    accessToken = resp.access_token;
+  // 接続の手間を減らすしくみ:
+  //  ・アクセストークン(約1時間有効)を端末に保存し、有効なうちは開くだけで接続済みにする
+  //  ・前回のアカウント(メール)をGoogleに伝えて、アカウント選択を省く
+  //  ・未接続のまま「画像化」を押したら、その場で接続してから続ける
+  const TOKEN_KEY = "ft_tok_v1", HINT_KEY = "ft_hint_v1";
+  let tokenExpiresAt = 0;
+  let authWaiter = null;       // 接続の完了待ち {resolve, reject}
+  let calendarsLoading = null; // 復元直後のカレンダー読み込み
+
+  function hasValidToken() { return !!accessToken && Date.now() < tokenExpiresAt; }
+
+  function showSignedIn() {
     $("signInBtn").hidden = true;
     $("signOutBtn").hidden = false;
-    $("generateBtn").disabled = false;
-    loadCalendars();
+  }
+  function showSignedOut() {
+    $("signInBtn").hidden = false;
+    $("signOutBtn").hidden = true;
+    $("calendarList").innerHTML = "";
+    $("calHint").hidden = false;
+  }
+  function clearToken() {
+    accessToken = null; tokenExpiresAt = 0; calendars = [];
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+  }
+
+  // 保存済みの有効なトークンがあれば、ログイン操作なしで接続済みにする
+  function restoreToken() {
+    let t = null;
+    try { t = JSON.parse(localStorage.getItem(TOKEN_KEY)); } catch (e) {}
+    if (!t || !t.token || !(t.exp > Date.now())) { clearToken(); return; }
+    accessToken = t.token;
+    tokenExpiresAt = t.exp;
+    showSignedIn();
+    calendarsLoading = loadCalendars();
+  }
+
+  // Googleへ接続（ポップアップ）。タップした操作の流れの中で呼ぶこと
+  function requestToken() {
+    return new Promise((resolve, reject) => {
+      if (!tokenClient) { reject(new Error("Googleの準備中です。数秒待ってからもう一度押してください。")); return; }
+      const timer = setTimeout(
+        () => settleAuth(new Error("Googleのログインが完了しませんでした。もう一度押してください。")), 120000);
+      authWaiter = {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      };
+      const cfg = { prompt: "" };
+      let hint = null;
+      try { hint = localStorage.getItem(HINT_KEY); } catch (e) {}
+      if (hint) cfg.hint = hint;
+      tokenClient.requestAccessToken(cfg);
+    });
+  }
+  function settleAuth(err) {
+    if (!authWaiter) return;
+    const w = authWaiter; authWaiter = null;
+    if (err) w.reject(err); else w.resolve();
+  }
+  function onAuthError(err) {
+    const t = err && err.type;
+    settleAuth(new Error(
+      t === "popup_closed" ? "Googleのログインが完了しませんでした。もう一度押してください。"
+      : t === "popup_failed_to_open" ? "ポップアップがブロックされました。許可してからもう一度押してください。"
+      : "Googleに接続できませんでした。"));
+  }
+
+  async function onToken(resp) {
+    if (resp.error) { settleAuth(new Error("認証に失敗しました: " + resp.error)); return; }
+    accessToken = resp.access_token;
+    // 期限の2分前までを有効とみなす（expires_in は通常 3599 秒）
+    tokenExpiresAt = Date.now() + Math.max(60, (Number(resp.expires_in) || 3600) - 120) * 1000;
+    try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: accessToken, exp: tokenExpiresAt })); } catch (e) {}
+    showSignedIn();
+    await loadCalendars();
+    settleAuth();
   }
   function signOut() {
     if (accessToken) google.accounts.oauth2.revoke(accessToken, () => {});
-    accessToken = null; calendars = [];
-    $("signInBtn").hidden = false;
-    $("signOutBtn").hidden = true;
-    $("generateBtn").disabled = true;
-    $("calendarList").innerHTML = "";
-    $("calHint").hidden = false;
+    clearToken();
+    try { localStorage.removeItem(HINT_KEY); } catch (e) {}
+    showSignedOut();
   }
 
   async function gapi(url) {
     const r = await fetch(url, { headers: { Authorization: "Bearer " + accessToken } });
+    if (r.status === 401) {
+      // 期限切れ・取り消し。保存したトークンを捨てる（次に「画像化」を押すと自動で接続し直す）
+      clearToken();
+      showSignedOut();
+      const e = new Error("Googleとの接続の有効期限が切れました。もう一度押してください。");
+      e.code = 401;
+      throw e;
+    }
     if (!r.ok) throw new Error(`API ${r.status}: ${await r.text()}`);
     return r.json();
   }
@@ -246,9 +328,13 @@
         bgColor: c.backgroundColor || "#0f766e",
         selected: savedCals ? savedCals.includes(c.id) : (c.primary === true || c.selected === true),
       }));
+      // 主カレンダーのIDはアカウントのメールアドレス。次回のアカウント選択を省くために覚える
+      const primary = (data.items || []).find((c) => c.primary === true);
+      if (primary && primary.id) { try { localStorage.setItem(HINT_KEY, primary.id); } catch (e) {} }
       renderCalendars();
     } catch (e) {
-      setStatus("カレンダー取得に失敗: " + e.message, true);
+      // 保存トークンが期限切れ・取り消し済みだったときは、エラーを出さず未接続の表示に戻す
+      if (e.code !== 401) setStatus("カレンダー取得に失敗: " + e.message, true);
     }
   }
 
@@ -310,8 +396,15 @@
   // ---------- 生成 ----------
   async function generate() {
     try {
-      setStatus("予定を取得中…");
       $("generateBtn").disabled = true;
+      // 未接続・期限切れなら、ここでGoogleに接続してから続ける（タップの流れのまま呼ぶ）
+      if (!hasValidToken()) {
+        setStatus("Googleに接続しています…");
+        await requestToken();
+      }
+      if (calendarsLoading) await calendarsLoading;
+      if (!calendars.length) throw new Error("カレンダーを取得できませんでした。もう一度押してください。");
+      setStatus("予定を取得中…");
       const rangeStart = new Date($("rangeStart").value);
       const rangeEnd = new Date($("rangeEnd").value);
       if (!(rangeEnd > rangeStart)) throw new Error("終了は開始より後にしてください。");
