@@ -258,13 +258,13 @@ textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-s
 .range-edit[open] summary { border-radius: 12px 12px 0 0; }
 .range-edit .row { padding: 12px 14px 14px; background: var(--silver-100); border-radius: 0 0 12px 12px; }
 
-/* 設定タイル：名前と今の値 */
+/* 設定タイル：見出し（紺・太字・右に›）／線／今の値（小さく灰色） */
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (min-width: 600px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 .tile {
   font: inherit; text-align: left; cursor: pointer;
-  display: flex; flex-direction: column; gap: 4px; min-height: 80px;
-  padding: 12px 14px; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 0; border-radius: 14px; overflow: hidden;
   background: #fff; border: 1px solid var(--line);
   transition: border-color .15s, background .15s;
   -webkit-tap-highlight-color: transparent;
@@ -272,9 +272,18 @@ textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-s
 .tile:hover { border-color: var(--silver); }
 .tile:active { background: var(--silver-100); }
 .tile:focus-visible { outline: 3px solid rgba(0, 34, 68, .3); outline-offset: 2px; }
-.tile-name { font-size: .78rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
-.tile-val { font-size: .95rem; font-weight: 700; color: var(--navy); line-height: 1.35;
-            white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.tile-name {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 10px 12px 9px; background: var(--silver-100);
+  border-bottom: 1px solid var(--line); border-left: 4px solid var(--red);
+  font-size: .9rem; font-weight: 800; color: var(--navy); line-height: 1.25;
+}
+.tile-name::after { content: "›"; font-size: 1.1rem; line-height: 1; color: var(--silver); font-weight: 700; }
+.tile-val {
+  display: block; padding: 8px 12px 10px; flex: 1;
+  font-size: .76rem; font-weight: 500; color: var(--muted); line-height: 1.5;
+  white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
 .tile-val:empty { display: none; }
 
 /* 設定の小窓：スマホは下から、広い画面は中央 */
