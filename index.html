@@ -28,101 +28,28 @@
       <p><code>config.js</code> に Google OAuth クライアントID を設定してください。手順は <code>README.md</code> を参照。</p>
     </section>
 
-    <!-- 1. 日程範囲 -->
+    <!-- 毎回使うところ：日程範囲 → 画像化 -->
     <section class="card">
-      <h2>1. 日程範囲</h2>
-      <div class="row">
-        <label>開始
-          <input type="datetime-local" id="rangeStart" />
-        </label>
-        <label>終了
-          <input type="datetime-local" id="rangeEnd" />
-        </label>
-      </div>
+      <h2>日程範囲</h2>
       <div class="quick">
-        <button class="chip" data-quick="t1week">明日から1週間</button>
-        <button class="chip" data-quick="t2week">明日から2週間</button>
+        <button class="chip" data-quick="t1week">明日から<wbr>1週間</button>
+        <button class="chip" data-quick="t2week">明日から<wbr>2週間</button>
         <button class="chip" data-quick="nextweek">来週</button>
-        <button class="chip" data-quick="t3days">明日から3日間</button>
+        <button class="chip" data-quick="t3days">明日から<wbr>3日間</button>
         <button class="chip" data-quick="thismonth">今月</button>
         <button class="chip" data-quick="nextmonth">来月</button>
       </div>
-    </section>
-
-    <!-- 2. カレンダー選択 -->
-    <section class="card">
-      <h2>2. 含めるカレンダー</h2>
-      <p class="muted" id="calHint">Googleと接続するとカレンダー一覧が表示されます。</p>
-      <div id="calendarList" class="cal-list"></div>
-    </section>
-
-    <!-- 3. 1日の時間帯 -->
-    <section class="card">
-      <h2>3. 1日の時間帯</h2>
-      <p class="muted">空きを探す1日の範囲。終了が開始より小さいと翌日まで（例 8:00〜翌2:00）。この範囲の外は自動的に「空きなし」になります。</p>
-      <div class="row">
-        <label>1日の開始
-          <input type="time" id="dayStart" value="08:00" />
-        </label>
-        <label>1日の終了
-          <input type="time" id="dayEnd" value="02:00" />
-        </label>
-      </div>
-      <label class="inline-opt">
-        最小の空き時間
-        <select id="minSlot">
-          <option value="0">指定なし</option>
-          <option value="30" selected>30分以上</option>
-          <option value="60">1時間以上</option>
-          <option value="90">90分以上</option>
-          <option value="120">2時間以上</option>
-        </select>
-      </label>
-      <label class="inline-opt">
-        <input type="checkbox" id="allDayBusy" checked />
-        終日予定の日は終日「予定あり」にする
-      </label>
-    </section>
-
-    <!-- 4. カレンダー外の仕事・予定 -->
-    <section class="card">
-      <h2>4. 仕事の時間帯（曜日ごと・カレンダー外）</h2>
-      <p class="muted">Googleカレンダーに入れていない仕事などの予定を、曜日を選んで時間帯で登録します。選んだ曜日のその時間は空きから除外されます（端末に記憶され、次回も反映）。</p>
-      <div id="workList"></div>
-      <button id="addWorkBtn" class="btn btn-ghost small">＋ 仕事の時間帯を追加</button>
-
-      <h3 class="subhead">仕事が休みの日（日付で登録）</h3>
-      <p class="muted">登録した期間は上の仕事の時間帯を無視して、空き時間として扱います。単日なら開始＝終了でOK。</p>
-      <div id="offList"></div>
-      <button id="addOffBtn" class="btn btn-ghost small">＋ 休みの日を追加</button>
-    </section>
-
-    <!-- 5. 出力 -->
-    <section class="card">
-      <h2>5. 出力</h2>
-      <div class="row">
-        <label>タイトル
-          <input type="text" id="title" placeholder="空き時間のご案内" value="空き時間のご案内" />
-        </label>
-      </div>
-      <div class="row">
-        <label>表示
-          <select id="layout">
-            <option value="hybrid" selected>グリッド＋リスト</option>
-            <option value="grid">グリッドのみ</option>
-            <option value="list">リストのみ</option>
-          </select>
-        </label>
-        <label>テーマ
-          <select id="theme">
-            <option value="patriots" selected>ペイトリオッツ</option>
-            <option value="teal">ティール</option>
-            <option value="indigo">インディゴ</option>
-            <option value="rose">ローズ</option>
-            <option value="mono">モノクロ</option>
-          </select>
-        </label>
-      </div>
+      <details class="range-edit">
+        <summary><span id="rangeText"></span><span class="range-edit-btn">変更</span></summary>
+        <div class="row">
+          <label>開始
+            <input type="datetime-local" id="rangeStart" />
+          </label>
+          <label>終了
+            <input type="datetime-local" id="rangeEnd" />
+          </label>
+        </div>
+      </details>
       <button id="generateBtn" class="btn btn-primary big">空き時間を計算して画像化</button>
       <p id="status" class="status"></p>
     </section>
@@ -137,17 +64,130 @@
       </div>
     </section>
 
-    <!-- 6. 設定の引き継ぎ -->
+    <!-- ふだん触らない設定：タイルに今の値を出し、押すと小窓で変える -->
     <section class="card">
-      <h2>6. 設定の引き継ぎ</h2>
-      <textarea id="syncBox" rows="3" placeholder="ここに貼り付け" spellcheck="false"></textarea>
-      <div class="row">
-        <button id="syncCopyBtn" class="btn btn-ghost">設定をコピー</button>
-        <button id="syncLoadBtn" class="btn btn-ghost">貼り付けた設定を読み込む</button>
+      <h2>設定</h2>
+      <div class="tiles">
+        <button type="button" class="tile" data-sheet="sheetCal"><span class="tile-name">カレンダー</span><span class="tile-val" id="tvCal"></span></button>
+        <button type="button" class="tile" data-sheet="sheetDay"><span class="tile-name">1日の時間帯</span><span class="tile-val" id="tvDay"></span></button>
+        <button type="button" class="tile" data-sheet="sheetWork"><span class="tile-name">仕事の時間帯</span><span class="tile-val" id="tvWork"></span></button>
+        <button type="button" class="tile" data-sheet="sheetOff"><span class="tile-name">休みの日</span><span class="tile-val" id="tvOff"></span></button>
+        <button type="button" class="tile" data-sheet="sheetLook"><span class="tile-name">画像の見た目</span><span class="tile-val" id="tvLook"></span></button>
+        <button type="button" class="tile" data-sheet="sheetSync"><span class="tile-name">設定の引き継ぎ</span><span class="tile-val" id="tvSync"></span></button>
       </div>
-      <p id="syncStatus" class="status"></p>
     </section>
   </main>
+
+  <!-- 設定の小窓 -->
+  <dialog id="sheetCal" class="sheet" aria-labelledby="sheetCalH">
+    <div class="sheet-head">
+      <h2 id="sheetCalH">含めるカレンダー</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <p class="muted" id="calHint">Googleと接続するとカレンダー一覧が表示されます。</p>
+        <div id="calendarList" class="cal-list"></div>
+    </div>
+  </dialog>
+  <dialog id="sheetDay" class="sheet" aria-labelledby="sheetDayH">
+    <div class="sheet-head">
+      <h2 id="sheetDayH">1日の時間帯</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <p class="muted">空きを探す1日の範囲。終了が開始より小さいと翌日まで（例 8:00〜翌2:00）。この範囲の外は自動的に「空きなし」になります。</p>
+        <div class="row">
+          <label>1日の開始
+            <input type="time" id="dayStart" value="08:00" />
+          </label>
+          <label>1日の終了
+            <input type="time" id="dayEnd" value="02:00" />
+          </label>
+        </div>
+        <label class="inline-opt">
+          最小の空き時間
+          <select id="minSlot">
+            <option value="0">指定なし</option>
+            <option value="30" selected>30分以上</option>
+            <option value="60">1時間以上</option>
+            <option value="90">90分以上</option>
+            <option value="120">2時間以上</option>
+          </select>
+        </label>
+        <label class="inline-opt">
+          <input type="checkbox" id="allDayBusy" checked />
+          終日予定の日は終日「予定あり」にする
+        </label>
+    </div>
+  </dialog>
+  <dialog id="sheetWork" class="sheet" aria-labelledby="sheetWorkH">
+    <div class="sheet-head">
+      <h2 id="sheetWorkH">仕事の時間帯（曜日ごと・カレンダー外）</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <p class="muted">Googleカレンダーに入れていない仕事などの予定を、曜日を選んで時間帯で登録します。選んだ曜日のその時間は空きから除外されます（端末に記憶され、次回も反映）。</p>
+        <div id="workList"></div>
+        <button id="addWorkBtn" class="btn btn-ghost small">＋ 仕事の時間帯を追加</button>
+    </div>
+  </dialog>
+  <dialog id="sheetOff" class="sheet" aria-labelledby="sheetOffH">
+    <div class="sheet-head">
+      <h2 id="sheetOffH">仕事が休みの日</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <p class="muted">登録した期間は上の仕事の時間帯を無視して、空き時間として扱います。単日なら開始＝終了でOK。</p>
+        <div id="offList"></div>
+        <button id="addOffBtn" class="btn btn-ghost small">＋ 休みの日を追加</button>
+    </div>
+  </dialog>
+  <dialog id="sheetLook" class="sheet" aria-labelledby="sheetLookH">
+    <div class="sheet-head">
+      <h2 id="sheetLookH">画像の見た目</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <div class="row">
+          <label>タイトル
+            <input type="text" id="title" placeholder="空き時間のご案内" value="空き時間のご案内" />
+          </label>
+        </div>
+        <div class="row">
+          <label>表示
+            <select id="layout">
+              <option value="hybrid" selected>グリッド＋リスト</option>
+              <option value="grid">グリッドのみ</option>
+              <option value="list">リストのみ</option>
+            </select>
+          </label>
+          <label>テーマ
+            <select id="theme">
+              <option value="patriots" selected>ペイトリオッツ</option>
+              <option value="teal">ティール</option>
+              <option value="indigo">インディゴ</option>
+              <option value="rose">ローズ</option>
+              <option value="mono">モノクロ</option>
+            </select>
+          </label>
+        </div>
+    </div>
+  </dialog>
+  <dialog id="sheetSync" class="sheet" aria-labelledby="sheetSyncH">
+    <div class="sheet-head">
+      <h2 id="sheetSyncH">設定の引き継ぎ</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <textarea id="syncBox" rows="3" placeholder="ここに貼り付け" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="syncCopyBtn" class="btn btn-ghost">設定をコピー</button>
+          <button id="syncLoadBtn" class="btn btn-ghost">貼り付けた設定を読み込む</button>
+        </div>
+        <p id="syncStatus" class="status"></p>
+    </div>
+  </dialog>
+
 
   <footer class="app-footer">
     <span class="muted">予定データは端末内で処理され、外部サーバーには送信されません。</span>

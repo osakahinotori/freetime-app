@@ -20,6 +20,9 @@
     setupWorkDefaults();
     bindUI();
 
+    showRange();
+    updateTiles();
+
     // 前回のトークンが有効なら、Googleの読み込みを待たずに接続済みにする
     restoreToken();
 
@@ -62,6 +65,20 @@
     const end = new Date(start); end.setDate(end.getDate() + 6); end.setHours(21, 0, 0, 0);
     $("rangeStart").value = toLocalInput(start);
     $("rangeEnd").value = toLocalInput(end);
+    activeQuick = "t1week";
+  }
+
+  // ---------- 日程範囲の表示（選んだタイルの色と、範囲の1行表示） ----------
+  let activeQuick = null;
+  const WDS = ["日", "月", "火", "水", "木", "金", "土"];
+  function fmtDT(v) {
+    const d = new Date(v);
+    if (isNaN(+d)) return "未設定";
+    return `${d.getMonth() + 1}/${d.getDate()}(${WDS[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  function showRange() {
+    document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.quick === activeQuick));
+    $("rangeText").textContent = `${fmtDT($("rangeStart").value)} 〜 ${fmtDT($("rangeEnd").value)}`;
   }
   // ---------- 1日の時間帯（端末に記憶） ----------
   const DAY_KEY = "ft_day_v1", CAL_KEY = "ft_cals_v1", SET_KEY = "ft_set_v1";
@@ -202,6 +219,70 @@
     $("syncCopyBtn").onclick = syncCopy;
     $("syncLoadBtn").onclick = syncLoad;
     document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => applyQuick(c.dataset.quick)));
+    ["rangeStart", "rangeEnd"].forEach((id) => $(id).addEventListener("change", () => { activeQuick = null; showRange(); }));
+    // 設定タイル → 小窓。閉じたらタイルの値を更新する
+    document.querySelectorAll(".tile").forEach((t) => (t.onclick = () => {
+      const dg = $(t.dataset.sheet);
+      if (dg.showModal) dg.showModal(); else dg.setAttribute("open", "");
+    }));
+    document.querySelectorAll("dialog.sheet").forEach((dg) => {
+      const shut = () => { dg.close(); updateTiles(); };
+      dg.addEventListener("close", updateTiles);                     // Esc などで閉じたとき
+      dg.addEventListener("click", (e) => { if (e.target === dg) shut(); }); // 背景を押したら閉じる
+      dg.querySelectorAll("[data-close]").forEach((b) => (b.onclick = shut));
+    });
+  }
+
+  // ---------- 設定タイルに今の値を出す ----------
+  function hm(t) { return String(t || "").replace(/^0(\d)/, "$1"); }   // "09:00" → "9:00"
+  function daysLabel(days) {
+    const k = [...days].sort((a, b) => a - b).join(",");
+    if (k === "1,2,3,4,5") return "平日";
+    if (k === "0,6") return "土日";
+    if (k === "0,1,2,3,4,5,6") return "毎日";
+    if (!days.length) return "曜日なし";
+    return [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d)).map((d) => WD[d]).join("");
+  }
+  function md(iso) { const p = String(iso || "").split("-"); return p.length === 3 ? `${+p[1]}/${+p[2]}` : ""; }
+  function optText(id) { const el = $(id); return el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : ""; }
+  function more(n) { return n > 1 ? `\nほか${n - 1}件` : ""; }
+  function updateTiles() {
+    try {
+      let cal;
+      if (calendars.length) {
+        const sel = calendars.filter((c) => c.selected);
+        cal = sel.length ? sel.map((c) => c.summary).join("・") : "未選択";
+      } else {
+        let ids = null;
+        try { ids = JSON.parse(localStorage.getItem(CAL_KEY)); } catch (e) {}
+        cal = ids && ids.length ? `前回の${ids.length}件` : "未接続";
+      }
+      $("tvCal").textContent = cal;
+
+      const w = getDayWindow(), tm = window.FreeBusy.timeToMin;
+      const next = tm(w.dayEnd) <= tm(w.dayStart) ? "翌" : "";
+      const ms = $("minSlot").value !== "0" ? "\n" + optText("minSlot") : "";
+      $("tvDay").textContent = `${hm(w.dayStart)}〜${next}${hm(w.dayEnd)}${ms}`;
+
+      const bands = getWorkBands();
+      $("tvWork").textContent = bands.length
+        ? (() => {
+            const b = bands[0];
+            const wk = b.weeks.length && b.weeks.length < 5 ? `第${b.weeks.join("・")}週 ` : "";
+            return `${wk}${daysLabel(b.days)} ${hm(b.from)}–${hm(b.to)}${more(bands.length)}`;
+          })()
+        : "なし";
+
+      const offs = getOffRanges();
+      $("tvOff").textContent = offs.length
+        ? (offs[0].end && offs[0].end !== offs[0].start ? `${md(offs[0].start)}〜${md(offs[0].end)}` : md(offs[0].start)) + more(offs.length)
+        : "なし";
+
+      $("tvLook").textContent = `${optText("layout")}\n${optText("theme")}`;
+      $("tvSync").textContent = "コピー・読み込み";
+    } catch (e) {
+      console.warn("設定タイルの表示を更新できませんでした:", e);
+    }
   }
 
   function applyQuick(kind) {
@@ -217,6 +298,8 @@
     s.setHours(9, 0, 0, 0); e.setHours(21, 0, 0, 0);
     $("rangeStart").value = toLocalInput(s);
     $("rangeEnd").value = toLocalInput(e);
+    activeQuick = kind;
+    showRange();
   }
 
   // ---------- 認証 ----------
@@ -240,6 +323,7 @@
     $("signOutBtn").hidden = true;
     $("calendarList").innerHTML = "";
     $("calHint").hidden = false;
+    updateTiles();
   }
   function clearToken() {
     accessToken = null; tokenExpiresAt = 0; calendars = [];
@@ -351,9 +435,10 @@
         <span class="dot" style="background:${c.bgColor}"></span>
         <label for="cal_${i}">${escapeHtml(c.summary)}</label>
         <input type="checkbox" id="cal_${i}" ${c.selected ? "checked" : ""} />`;
-      el.querySelector("input").onchange = (ev) => { c.selected = ev.target.checked; saveCals(); };
+      el.querySelector("input").onchange = (ev) => { c.selected = ev.target.checked; saveCals(); updateTiles(); };
       box.appendChild(el);
     });
+    updateTiles();
   }
 
   // ---------- 予定取得 ----------

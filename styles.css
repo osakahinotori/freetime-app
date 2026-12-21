@@ -232,3 +232,65 @@ input[type="checkbox"] {
 .app-footer { max-width: 720px; margin: 0 auto; padding: 8px 16px calc(28px + env(safe-area-inset-bottom, 0)); text-align: center; }
 
 textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: .78rem; margin-bottom: 10px; }
+
+/* ===== 2026-12 画面の整理：毎回使う所を上に、設定はタイル＋小窓 ===== */
+
+/* 日程範囲：6つのタイル（選択中は紺） */
+.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 0; }
+.chip {
+  border-radius: 12px; padding: 10px 6px; min-height: 46px;
+  text-align: center; line-height: 1.25; word-break: keep-all;
+  font-size: .86rem; font-weight: 700;
+}
+.chip.on { background: var(--navy); color: #fff; }
+.chip.on:hover { background: var(--navy-700); }
+
+/* 範囲の1行表示（押すと日時を細かく変えられる） */
+.range-edit { margin: 12px 0 2px; }
+.range-edit summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 14px; border-radius: 12px; background: var(--silver-100); cursor: pointer;
+  font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums;
+}
+.range-edit summary::-webkit-details-marker { display: none; }
+.range-edit summary:focus-visible { outline: 3px solid rgba(0, 34, 68, .3); outline-offset: 2px; }
+.range-edit-btn { flex: none; font-size: .78rem; color: var(--muted); }
+.range-edit[open] summary { border-radius: 12px 12px 0 0; }
+.range-edit .row { padding: 12px 14px 14px; background: var(--silver-100); border-radius: 0 0 12px 12px; }
+
+/* 設定タイル：名前と今の値 */
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 600px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+.tile {
+  font: inherit; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; min-height: 80px;
+  padding: 12px 14px; border-radius: 14px;
+  background: #fff; border: 1px solid var(--line);
+  transition: border-color .15s, background .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile:hover { border-color: var(--silver); }
+.tile:active { background: var(--silver-100); }
+.tile:focus-visible { outline: 3px solid rgba(0, 34, 68, .3); outline-offset: 2px; }
+.tile-name { font-size: .78rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.tile-val { font-size: .95rem; font-weight: 700; color: var(--navy); line-height: 1.35;
+            white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.tile-val:empty { display: none; }
+
+/* 設定の小窓：スマホは下から、広い画面は中央 */
+dialog.sheet {
+  width: min(640px, 100%); max-width: 100%; max-height: 88vh;
+  margin: auto auto 0; padding: 0; border: none; overflow: auto;
+  border-radius: 20px 20px 0 0; background: var(--card); color: var(--ink);
+  box-shadow: 0 -8px 30px rgba(0, 26, 53, .25);
+}
+@media (min-width: 700px) { dialog.sheet { margin: auto; border-radius: 20px; } }
+dialog.sheet::backdrop { background: rgba(0, 26, 53, .45); }
+.sheet-head {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 18px; background: var(--card); border-bottom: 1px solid var(--line);
+}
+.sheet-head h2 { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--navy); text-wrap: balance; }
+.sheet-body { padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0)); }
+html:has(dialog[open]) { overflow: hidden; }
