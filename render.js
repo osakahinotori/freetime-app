@@ -157,15 +157,58 @@
     ctx.scale(canvas.width / W, canvas.height / totalH);
     ctx.textBaseline = "alphabetic";
 
-    // 背景
-    ctx.fillStyle = "#ffffff";
+    // 背景：テーマ色をほんのり混ぜた銀の濃淡＋プレスライン
+    const bgG = ctx.createLinearGradient(0, 0, W * 0.35, totalH);
+    bgG.addColorStop(0, shade(theme.brand, 0.84));
+    bgG.addColorStop(0.55, shade(theme.brand, 0.93));
+    bgG.addColorStop(1, "#f6f8fa");
+    ctx.fillStyle = bgG;
     ctx.fillRect(0, 0, W, totalH);
+    pressLines(ctx, 0, headerH, W, totalH - headerH, [
+      { off: 0.00, color: rgba(theme.brand, 0.10), width: 3 },
+      { off: 0.05, color: "rgba(255,255,255,0.9)", width: 2 },
+      { off: 0.10, color: rgba(theme.accent, 0.12), width: 1.5 },
+      { off: 0.18, color: "rgba(255,255,255,0.7)", width: 8 },
+    ]);
 
-    // ===== ヘッダー =====
-    ctx.fillStyle = theme.brand;
+    // 中身の台（すりガラス）：グリッドとリストをまとめて載せる
+    {
+      const top = headerH + memoBlock + 28 - 18;
+      const bot = totalH - 14;
+      ctx.save();
+      ctx.shadowColor = rgba(theme.brand, 0.16); ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+      roundRect(ctx, pad - 18, top, W - (pad - 18) * 2, bot - top, 18);
+      ctx.fillStyle = "rgba(255,255,255,0.86)";
+      ctx.fill();
+      ctx.restore();
+      roundRect(ctx, pad - 18, top, W - (pad - 18) * 2, bot - top, 18);
+      ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+
+    // ===== ヘッダー：テーマ色の濃淡＋プレスライン＋上辺の光 =====
+    const hG = ctx.createLinearGradient(0, 0, W, headerH);
+    hG.addColorStop(0, shade(theme.brand, -0.35));
+    hG.addColorStop(0.55, theme.brand);
+    hG.addColorStop(1, shade(theme.brand, 0.16));
+    ctx.fillStyle = hG;
     ctx.fillRect(0, 0, W, headerH);
-    ctx.fillStyle = theme.accent;
-    ctx.fillRect(0, headerH - 5, W, 5); // 下端のアクセントライン
+    pressLines(ctx, 0, 0, W, headerH, [
+      { off: 0.10, color: "rgba(255,255,255,0.16)", width: 1.5 },
+      { off: 0.30, color: "rgba(255,255,255,0.08)", width: 4 },
+      { off: 0.50, color: rgba(theme.accent, 0.35), width: 1.2 },
+    ]);
+    const gloss = ctx.createLinearGradient(0, 0, 0, headerH * 0.55);
+    gloss.addColorStop(0, "rgba(255,255,255,0.14)");
+    gloss.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gloss;
+    ctx.fillRect(0, 0, W, headerH * 0.55);
+    // 下端のアクセントライン（中央が明るく光る）
+    const aG = ctx.createLinearGradient(0, 0, W, 0);
+    aG.addColorStop(0, shade(theme.accent, -0.4));
+    aG.addColorStop(0.5, shade(theme.accent, 0.3));
+    aG.addColorStop(1, shade(theme.accent, -0.4));
+    ctx.fillStyle = aG;
+    ctx.fillRect(0, headerH - 5, W, 5);
     ctx.fillStyle = "#ffffff";
     ctx.font = `800 32px ${FONT}`;
     ctx.fillText(opts.title || "空き時間のご案内", pad, 50);
@@ -190,20 +233,26 @@
     const legendTxt = "＝ 空き時間";
     const ltw = ctx.measureText(legendTxt).width;
     const lx = W - pad - ltw - 26;
-    roundRect(ctx, lx, 36, 20, 20, 5);
-    ctx.fillStyle = theme.free;
-    ctx.fill();
+    glossFill(ctx, lx, 36, 20, 20, 5, theme.free);
     ctx.fillStyle = "rgba(255,255,255,0.92)";
     ctx.fillText(legendTxt, lx + 26, 52);
 
     // ===== 一言メモ =====
     if (memoLines.length) {
       const my = headerH + 24;
+      ctx.save();
+      ctx.shadowColor = rgba(theme.brand, 0.12); ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
       roundRect(ctx, pad, my, W - pad * 2, memoBoxH, 12);
-      ctx.fillStyle = "#f3f5f7";
+      ctx.fillStyle = "rgba(255,255,255,0.82)";
       ctx.fill();
-      ctx.fillStyle = theme.accent;
+      ctx.restore();
+      ctx.save();
+      roundRect(ctx, pad, my, W - pad * 2, memoBoxH, 12); ctx.clip();
+      const mG = ctx.createLinearGradient(0, my, 0, my + memoBoxH);
+      mG.addColorStop(0, shade(theme.accent, 0.25)); mG.addColorStop(1, shade(theme.accent, -0.25));
+      ctx.fillStyle = mG;
       ctx.fillRect(pad, my, 6, memoBoxH);
+      ctx.restore();
       ctx.fillStyle = "#1e293b";
       ctx.font = memoFont;
       memoLines.forEach((ln, i) => ctx.fillText(ln, pad + memoPadX, my + 12 + 22 + i * memoLineH));
@@ -292,9 +341,13 @@
             if (s.eh == null && eh === 0) eh = 24;
             const by = gy + (sh - h0) * gridRowH;
             const bh = Math.max(7, (eh - sh) * gridRowH);
+            ctx.save();
+            ctx.shadowColor = rgba(theme.free, 0.35); ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
             roundRect(ctx, cx + 4, by, colW - 8, bh, 7);
-            ctx.fillStyle = theme.free;
-            ctx.fill();
+            ctx.fillStyle = theme.free; ctx.fill();
+            ctx.restore();
+            glossFill(ctx, cx + 4, by, colW - 8, bh, 7, theme.free);
+            roundRect(ctx, cx + 4, by, colW - 8, bh, 7);
             ctx.strokeStyle = "rgba(255,255,255,0.85)";
             ctx.lineWidth = 1.5;
             ctx.stroke();
@@ -350,7 +403,9 @@
       ctx.fillStyle = theme.brand;
       ctx.font = `800 19px ${FONT}`;
       ctx.fillText("空き時間", pad, y + 6);
-      ctx.fillStyle = theme.accent;
+      const uG = ctx.createLinearGradient(pad, 0, pad + 44, 0);
+      uG.addColorStop(0, shade(theme.accent, -0.2)); uG.addColorStop(1, shade(theme.accent, 0.3));
+      ctx.fillStyle = uG;
       ctx.fillRect(pad, y + 14, 44, 4);
       y += listHeaderH;
 
@@ -372,8 +427,7 @@
             ctx.fill();
             ctx.fillStyle = "#94a3b8";
           } else {
-            ctx.fillStyle = theme.free;
-            ctx.fill();
+            glossFill(ctx, x, cy, c.w, chipH, 10, theme.free);
             ctx.fillStyle = theme.freeInk;
           }
           ctx.font = `700 15px ${FONT}`;
@@ -426,6 +480,54 @@
     const pages = [];
     for (let i = 0; i < days.length; i += perPage) pages.push(days.slice(i, i + perPage));
     return pages;
+  }
+
+  // 色の濃淡：amt>0 で白へ、amt<0 で黒へ寄せる（-1〜1）
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const t = amt > 0 ? 255 : 0, k = Math.abs(amt);
+    r = Math.round(r + (t - r) * k); g = Math.round(g + (t - g) * k); b = Math.round(b + (t - b) * k);
+    return `rgb(${r},${g},${b})`;
+  }
+  function rgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  // 左下から右上へ流れるプレスライン（x,y,w,h の範囲に）
+  function pressLines(ctx, x, y, w, h, lines) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.lineCap = "round";
+    for (const L of lines) {
+      const o = L.off * h;
+      ctx.beginPath();
+      ctx.moveTo(x - 0.1 * w, y + h * 0.86 + o);
+      ctx.bezierCurveTo(x + 0.25 * w, y + h * 0.78 + o, x + 0.45 * w, y + h * 0.55 + o, x + 0.62 * w, y + h * 0.42 + o);
+      ctx.bezierCurveTo(x + 0.8 * w, y + h * 0.28 + o, x + 0.95 * w, y + h * 0.12 + o, x + 1.15 * w, y + h * 0.0 + o);
+      ctx.strokeStyle = L.color; ctx.lineWidth = L.width;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 空きブロック・チップの塗り（同じ色の上を明るく下を濃く＋上辺の光）
+  function glossFill(ctx, x, y, w, h, r, base) {
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, shade(base, 0.22));
+    g.addColorStop(0.5, base);
+    g.addColorStop(1, shade(base, -0.18));
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = g;
+    ctx.fill();
+    // 上辺の光
+    ctx.save();
+    roundRect(ctx, x, y, w, h, r); ctx.clip();
+    const hl = ctx.createLinearGradient(0, y, 0, y + Math.min(h, 18));
+    hl.addColorStop(0, "rgba(255,255,255,0.38)");
+    hl.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = hl;
+    ctx.fillRect(x, y, w, Math.min(h, 18));
+    ctx.restore();
   }
 
   function roundRect(ctx, x, y, w, h, r) {
