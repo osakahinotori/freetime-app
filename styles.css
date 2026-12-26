@@ -315,3 +315,142 @@ html:has(dialog[open]) { overflow: hidden; }
 .show-dow { margin-top: 8px; }
 #resultCard .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #resultCard #downloadBtn { grid-column: 1 / -1; }
+
+/* ======================================================================
+   2026-12 見た目の仕上げ：今の配色（紺・赤・銀）のまま
+   ・背景＝紺→銀の濃淡＋左下から右上へ流れるプレスライン
+   ・カード・タイル・小窓＝すりガラス（後ろが透ける）
+   ・ボタン＝同じ色の中の濃淡と上辺の光
+   ====================================================================== */
+html { background: #dfe5ea; }
+body { background: transparent; position: relative; min-height: 100vh; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M-40 760 C 90 700 170 520 250 420 S 380 250 460 150' stroke='%23ffffff' stroke-opacity='.34' stroke-width='2.2'/%3E%3Cpath d='M-40 800 C 100 740 190 560 270 460 S 400 290 470 200' stroke='%23ffffff' stroke-opacity='.18' stroke-width='1.2'/%3E%3Cpath d='M-40 840 C 110 780 210 600 290 500 S 410 330 480 250' stroke='%23c60c30' stroke-opacity='.22' stroke-width='1.6'/%3E%3Cpath d='M-40 900 C 120 840 230 660 310 560 S 420 390 490 320' stroke='%23ffffff' stroke-opacity='.12' stroke-width='6'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    radial-gradient(120% 60% at 100% 0%, rgba(198, 12, 48, .16), transparent 60%),
+    radial-gradient(90% 50% at 0% 30%, rgba(255, 255, 255, .22), transparent 70%),
+    linear-gradient(165deg, #001a35 0%, #0a2f5c 22%, #3c5f86 42%, #a9b8c6 64%, #dfe5ea 82%, #eef1f3 100%);
+}
+
+/* 見出しの帯：紺の濃淡＋細いプレスライン＋上辺の光 */
+.app-header {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'%3E%3Cg fill='none'%3E%3Cpath d='M0 70 C 120 60 220 20 400 6' stroke='%23ffffff' stroke-opacity='.16' stroke-width='1.2'/%3E%3Cpath d='M0 80 C 130 70 240 32 400 18' stroke='%23ffffff' stroke-opacity='.08' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(120deg, rgba(0, 26, 53, .92), rgba(10, 47, 92, .88));
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  border-bottom: none;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 6px 20px rgba(0, 18, 40, .35);
+}
+.app-header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, #7d0820, var(--red) 30%, #ff4d6d 55%, var(--red) 80%, #7d0820);
+}
+.app-header h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+
+/* カード：すりガラス */
+.card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .72));
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, .75);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 10px 30px rgba(0, 26, 53, .18);
+}
+.card h2::before { background: linear-gradient(180deg, #ff4d6d, var(--red) 45%, #8c0a24); }
+
+/* 入力欄：少し透けて、内側に浅い影 */
+input, select, textarea {
+  background: rgba(255, 255, 255, .78);
+  border-color: rgba(0, 34, 68, .12);
+  box-shadow: 0 1px 2px rgba(0, 26, 53, .06) inset;
+}
+
+/* 期間のタイル：銀の濃淡／選択中は紺の濃淡＋光 */
+.chip {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(228, 232, 235, .85));
+  border: 1px solid rgba(0, 34, 68, .08);
+  box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(0, 26, 53, .08);
+}
+.chip:hover { background: linear-gradient(180deg, #fff, #dfe4e8); }
+.chip.on, .chip:active {
+  background: linear-gradient(180deg, #1d4f86 0%, #0a2f5c 45%, #001a35 100%);
+  border-color: rgba(0, 26, 53, .6); color: #fff;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 4px 10px rgba(0, 26, 53, .28);
+}
+.chip.on:hover { background: linear-gradient(180deg, #23599a 0%, #0d3768 45%, #00203f 100%); }
+.preset-bar .preset-add { background: rgba(255, 255, 255, .5); box-shadow: none; }
+
+/* ボタン：同じ色の中の濃淡と上辺の光 */
+.btn-primary {
+  background: linear-gradient(180deg, #1d4f86 0%, #0a2f5c 45%, #001a35 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 4px 12px rgba(0, 26, 53, .25);
+}
+.btn-primary:hover { background: linear-gradient(180deg, #23599a 0%, #0d3768 45%, #00203f 100%); }
+.btn-ghost {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(228, 232, 235, .88));
+  border: 1px solid rgba(0, 34, 68, .08);
+  box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(0, 26, 53, .08);
+}
+.btn-ghost:hover { background: linear-gradient(180deg, #fff, #dfe4e8); }
+.btn.big {
+  background: linear-gradient(180deg, #ef2d55 0%, var(--red) 48%, #9a0a26 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 8px 20px rgba(198, 12, 48, .32);
+  position: relative; overflow: hidden;
+}
+.btn.big::after {   /* 上半分のつや */
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 48%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.btn.big:hover { background: linear-gradient(180deg, #f23a60 0%, #b00b2c 48%, #8a0822 100%); }
+.btn.big:disabled { background: linear-gradient(180deg, #c3cad0, #9aa3ab); }
+.app-header .btn-primary {
+  background: linear-gradient(180deg, #ef2d55 0%, var(--red) 50%, #9a0a26 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 3px 10px rgba(0, 0, 0, .25);
+}
+.app-header .btn-ghost {
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .15) inset;
+}
+
+/* 範囲の1行表示 */
+.range-edit summary, .range-edit .row {
+  background: linear-gradient(180deg, rgba(238, 241, 243, .85), rgba(228, 232, 235, .75));
+}
+.range-edit summary { border: 1px solid rgba(255, 255, 255, .7); }
+
+/* 設定タイル：ガラス＋見出しの帯は銀の濃淡 */
+.tile {
+  background: rgba(255, 255, 255, .62);
+  border: 1px solid rgba(255, 255, 255, .85);
+  box-shadow: 0 1px 0 #fff inset, 0 4px 14px rgba(0, 26, 53, .10);
+}
+.tile:active { background: rgba(238, 241, 243, .9); }
+.tile-name {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(222, 228, 233, .9));
+  border-bottom-color: rgba(0, 34, 68, .08);
+  border-left: 4px solid var(--red);
+  box-shadow: 1px 0 0 rgba(255, 77, 109, .35) inset;
+}
+
+/* 曜日・週のボタン・仕事の行 */
+.work-row { background: rgba(238, 241, 243, .7); border: 1px solid rgba(255, 255, 255, .8); }
+.dow, .week { box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset; }
+.dow.on, .week.on { background: linear-gradient(180deg, #1d4f86, #0a2f5c 45%, #001a35); }
+.dow.on[data-d="0"] { background: linear-gradient(180deg, #ef2d55, var(--red) 50%, #9a0a26); }
+.dow.on[data-d="6"] { background: linear-gradient(180deg, #4f86f0, #2563eb 50%, #1a48b8); }
+
+/* 小窓：すりガラス */
+dialog.sheet {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(244, 246, 248, .88));
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border-top: 1px solid rgba(255, 255, 255, .9);
+}
+dialog.sheet::backdrop { background: rgba(0, 18, 40, .38); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.sheet-head { background: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(240, 243, 245, .9)); }
+
+/* プレビュー画像の台 */
+.preview-wrap { background: rgba(238, 241, 243, .6); }
