@@ -61,12 +61,14 @@
       <div class="row">
         <button id="downloadBtn" class="btn btn-primary">画像を保存（400dpi PNG）</button>
         <button id="shareBtn" class="btn btn-ghost">共有…</button>
+        <button id="copyTextBtn" class="btn btn-ghost">文字でコピー</button>
       </div>
     </section>
 
     <!-- ふだん触らない設定：タイルに今の値を出し、押すと小窓で変える -->
     <section class="card">
       <h2>設定</h2>
+      <div id="presetBar" class="preset-bar"></div>
       <div class="tiles">
         <button type="button" class="tile" data-sheet="sheetCal"><span class="tile-name">カレンダー</span><span class="tile-val" id="tvCal"></span></button>
         <button type="button" class="tile" data-sheet="sheetDay"><span class="tile-name">1日の時間帯</span><span class="tile-val" id="tvDay"></span></button>
@@ -115,6 +117,19 @@
           </select>
         </label>
         <label class="inline-opt">
+          予定の前後の余裕
+          <select id="bufferMin">
+            <option value="0" selected>なし</option>
+            <option value="15">15分</option>
+            <option value="30">30分</option>
+            <option value="45">45分</option>
+            <option value="60">1時間</option>
+          </select>
+        </label>
+        <div class="inline-opt">出す曜日</div>
+        <div id="showDowBox" class="dow-toggles show-dow"></div>
+        <input type="hidden" id="showDays" value="0,1,2,3,4,5,6" />
+        <label class="inline-opt">
           <input type="checkbox" id="allDayBusy" checked />
           終日予定の日は終日「予定あり」にする
         </label>
@@ -154,6 +169,11 @@
           </label>
         </div>
         <div class="row">
+          <label>一言メモ
+            <input type="text" id="memo" maxlength="80" placeholder="例：ご都合の良い枠をお知らせください" />
+          </label>
+        </div>
+        <div class="row">
           <label>表示
             <select id="layout">
               <option value="hybrid" selected>グリッド＋リスト</option>
@@ -171,6 +191,15 @@
             </select>
           </label>
         </div>
+    </div>
+  </dialog>
+  <dialog id="sheetPreset" class="sheet" aria-labelledby="sheetPresetH">
+    <div class="sheet-head">
+      <h2 id="sheetPresetH">設定の組み合わせ</h2>
+      <button type="button" class="btn btn-primary small" data-close>完了</button>
+    </div>
+    <div class="sheet-body">
+        <div id="presetList"></div>
     </div>
   </dialog>
   <dialog id="sheetSync" class="sheet" aria-labelledby="sheetSyncH">

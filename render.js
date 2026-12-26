@@ -103,7 +103,25 @@
     const listHeaderH = 40;
     const listH = showList ? listHeaderH + listBodyH : 0;
 
-    const totalH = headerH + (showGrid ? gridH + 28 : 0) + (showList ? listH + 4 : 0) + pad;
+    // --- 一言メモ（見出しの下の帯）。字幅で折り返し、最大3行 ---
+    const memoFont = `600 20px ${FONT}`, memoLineH = 30, memoPadX = 22;
+    const memoLines = [];
+    const memoText = String(opts.memo || "").trim();
+    if (memoText) {
+      meas.font = memoFont;
+      const maxW = W - pad * 2 - memoPadX * 2;
+      let line = "";
+      for (const ch of memoText) {
+        if (line && meas.measureText(line + ch).width > maxW) { memoLines.push(line); line = ""; }
+        line += ch;
+      }
+      if (line) memoLines.push(line);
+      if (memoLines.length > 3) { memoLines.length = 3; memoLines[2] = memoLines[2].slice(0, -1) + "…"; }
+    }
+    const memoBoxH = memoLines.length ? memoLines.length * memoLineH + 24 : 0;
+    const memoBlock = memoLines.length ? memoBoxH + 24 : 0;
+
+    const totalH = headerH + memoBlock + (showGrid ? gridH + 28 : 0) + (showList ? listH + 4 : 0) + pad;
 
     // --- 解像度(DPR)を端末のcanvas上限内で最大化して400dpiでも鮮明に ---
     // 端末ごとにcanvas面積の上限がある。超えるとブラウザ内部で縮小され画像が粗くなるため、
@@ -178,7 +196,20 @@
     ctx.fillStyle = "rgba(255,255,255,0.92)";
     ctx.fillText(legendTxt, lx + 26, 52);
 
-    let y = headerH + 28;
+    // ===== 一言メモ =====
+    if (memoLines.length) {
+      const my = headerH + 24;
+      roundRect(ctx, pad, my, W - pad * 2, memoBoxH, 12);
+      ctx.fillStyle = "#f3f5f7";
+      ctx.fill();
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(pad, my, 6, memoBoxH);
+      ctx.fillStyle = "#1e293b";
+      ctx.font = memoFont;
+      memoLines.forEach((ln, i) => ctx.fillText(ln, pad + memoPadX, my + 12 + 22 + i * memoLineH));
+    }
+
+    let y = headerH + memoBlock + 28;
 
     // ===== グリッド（多日程は複数段に分割） =====
     if (showGrid) {

@@ -13,5 +13,22 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "明日から1週間で作る",
+      "short_name": "1週間で作る",
+      "url": "./index.html?quick=t1week&go=1"
+    },
+    {
+      "name": "明日から2週間で作る",
+      "short_name": "2週間で作る",
+      "url": "./index.html?quick=t2week&go=1"
+    },
+    {
+      "name": "来週で作る",
+      "short_name": "来週で作る",
+      "url": "./index.html?quick=nextweek&go=1"
+    }
   ]
 }

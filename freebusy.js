@@ -82,7 +82,10 @@
     const rangeStart = new Date(opts.rangeStart);
     const rangeEnd = new Date(opts.rangeEnd);
     const minMs = (opts.minMinutes || 0) * MS_MIN;
-    const busy = mergeIntervals(opts.busy || []);
+    // 予定の前後の余裕（分）。予定・仕事の時間帯を前後に広げて引く
+    const bufMs = (opts.bufferMin || 0) * MS_MIN;
+    const widen = (list) => (bufMs ? list.map((i) => ({ start: +i.start - bufMs, end: +i.end + bufMs })) : list);
+    const busy = mergeIntervals(widen(opts.busy || []));
     const allDayBusy = opts.allDayBusyDates || new Set();
     const workBands = opts.workBands || []; // カレンダー外の予定（仕事など）
     const offDateSet = opts.offDateSet || new Set(); // 仕事が休みの日（YYYY-MM-DD）
@@ -113,7 +116,7 @@
             (b.weeks == null || b.weeks.length === 0 || b.weeks.includes(wom))
           );
           if (todays.length) {
-            free = subtractIntervals(free, excludeIntervalsForDay(cursor, todays));
+            free = subtractIntervals(free, widen(excludeIntervalsForDay(cursor, todays)));
           }
         }
         // 予定を引く

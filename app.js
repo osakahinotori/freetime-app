@@ -20,11 +20,24 @@
     setupWorkDefaults();
     bindUI();
 
+    renderShowDays();
+    renderPresets();
+
+    // ホーム画面アイコンの長押しメニューから開いたとき（?quick=t1week&go=1）
+    const qs = new URLSearchParams(location.search);
+    const quick = qs.get("quick");
+    if (quick && document.querySelector(`.chip[data-quick="${quick}"]`)) applyQuick(quick);
+    if (qs.toString()) try { history.replaceState(null, "", location.pathname); } catch (e) {}
+
     showRange();
     updateTiles();
 
     // 前回のトークンが有効なら、Googleの読み込みを待たずに接続済みにする
     restoreToken();
+    if (quick && qs.get("go")) {
+      if (hasValidToken()) generate();
+      else setStatus("「空き時間を計算して画像化」を押すと作ります。");
+    }
 
     // GIS 読み込み待ち
     waitForGoogle().then(() => {
@@ -77,7 +90,7 @@
     return `${d.getMonth() + 1}/${d.getDate()}(${WDS[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
   function showRange() {
-    document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.quick === activeQuick));
+    document.querySelectorAll(".chip[data-quick]").forEach((c) => c.classList.toggle("on", c.dataset.quick === activeQuick));
     $("rangeText").textContent = `${fmtDT($("rangeStart").value)} 〜 ${fmtDT($("rangeEnd").value)}`;
   }
   // ---------- 1日の時間帯（端末に記憶） ----------
@@ -102,7 +115,7 @@
   }
 
   // ---------- その他設定の記憶（最小空き/終日/タイトル/表示/テーマ） ----------
-  const SET_IDS = ["minSlot", "allDayBusy", "title", "layout", "theme"];
+  const SET_IDS = ["minSlot", "allDayBusy", "title", "layout", "theme", "memo", "bufferMin", "showDays"];
   function saveSettings() {
     const o = {};
     SET_IDS.forEach((id) => { const el = $(id); o[id] = el.type === "checkbox" ? el.checked : el.value; });
@@ -117,6 +130,25 @@
       const el = $(id);
       if (el.type === "checkbox") el.checked = o[id]; else el.value = o[id];
     });
+  }
+
+  // ---------- 出す曜日（hidden の #showDays に "0,1,…" で持つ） ----------
+  function getShowDays() {
+    const v = $("showDays").value;
+    if (v === "") return [];
+    return v.split(",").map(Number).filter((n) => n >= 0 && n <= 6);
+  }
+  function renderShowDays() {
+    const on = getShowDays();
+    $("showDowBox").innerHTML = WD.map((w, i) =>
+      `<button type="button" class="dow${on.includes(i) ? " on" : ""}" data-d="${i}">${w}</button>`).join("");
+    $("showDowBox").querySelectorAll(".dow").forEach((b) => (b.onclick = () => {
+      b.classList.toggle("on");
+      $("showDays").value = [...$("showDowBox").querySelectorAll(".dow.on")].map((x) => x.dataset.d).join(",");
+      saveSettings();
+      renderPresets();
+      updateTiles();
+    }));
   }
   function saveCals() {
     try { localStorage.setItem(CAL_KEY, JSON.stringify(calendars.filter((c) => c.selected).map((c) => c.id))); } catch (e) {}
@@ -218,7 +250,11 @@
     $("shareBtn").onclick = share;
     $("syncCopyBtn").onclick = syncCopy;
     $("syncLoadBtn").onclick = syncLoad;
-    document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => applyQuick(c.dataset.quick)));
+    document.querySelectorAll(".chip[data-quick]").forEach((c) => (c.onclick = () => applyQuick(c.dataset.quick)));
+    $("copyTextBtn").onclick = copyText;
+    // 設定を変えたら、いまの設定に合う組み合わせに色を付け直す
+    SET_IDS.forEach((id) => $(id).addEventListener("change", () => { renderPresets(); updateTiles(); }));
+    ["dayStart", "dayEnd"].forEach((id) => $(id).addEventListener("change", renderPresets));
     ["rangeStart", "rangeEnd"].forEach((id) => $(id).addEventListener("change", () => { activeQuick = null; showRange(); }));
     // 設定タイル → 小窓。閉じたらタイルの値を更新する
     document.querySelectorAll(".tile").forEach((t) => (t.onclick = () => {
@@ -261,8 +297,12 @@
 
       const w = getDayWindow(), tm = window.FreeBusy.timeToMin;
       const next = tm(w.dayEnd) <= tm(w.dayStart) ? "翌" : "";
-      const ms = $("minSlot").value !== "0" ? "\n" + optText("minSlot") : "";
-      $("tvDay").textContent = `${hm(w.dayStart)}〜${next}${hm(w.dayEnd)}${ms}`;
+      const opt2 = [];
+      if ($("minSlot").value !== "0") opt2.push(optText("minSlot"));
+      if ($("bufferMin").value !== "0") opt2.push("前後" + optText("bufferMin"));
+      const sd = getShowDays();
+      const dl = sd.length === 7 ? "" : `\n${sd.length ? daysLabel(sd) : "曜日なし"}のみ`;
+      $("tvDay").textContent = `${hm(w.dayStart)}〜${next}${hm(w.dayEnd)}${opt2.length ? "\n" + opt2.join("・") : ""}${dl}`;
 
       const bands = getWorkBands();
       $("tvWork").textContent = bands.length
@@ -278,7 +318,7 @@
         ? (offs[0].end && offs[0].end !== offs[0].start ? `${md(offs[0].start)}〜${md(offs[0].end)}` : md(offs[0].start)) + more(offs.length)
         : "なし";
 
-      $("tvLook").textContent = `${optText("layout")}\n${optText("theme")}`;
+      $("tvLook").textContent = `${optText("layout")}\n${optText("theme")}${$("memo").value.trim() ? "\n一言メモあり" : ""}`;
       $("tvSync").textContent = "コピー・読み込み";
     } catch (e) {
       console.warn("設定タイルの表示を更新できませんでした:", e);
@@ -435,10 +475,11 @@
         <span class="dot" style="background:${c.bgColor}"></span>
         <label for="cal_${i}">${escapeHtml(c.summary)}</label>
         <input type="checkbox" id="cal_${i}" ${c.selected ? "checked" : ""} />`;
-      el.querySelector("input").onchange = (ev) => { c.selected = ev.target.checked; saveCals(); updateTiles(); };
+      el.querySelector("input").onchange = (ev) => { c.selected = ev.target.checked; saveCals(); updateTiles(); renderPresets(); };
       box.appendChild(el);
     });
     updateTiles();
+    renderPresets();
   }
 
   // ---------- 予定取得 ----------
@@ -530,14 +571,17 @@
 
       saveWork(); saveOff(); saveDayWindow(); saveSettings(); saveCals();
       const dw = dwHours();
+      const showDaySet = new Set(getShowDays());
       const days = window.FreeBusy.computeFreeSlots({
         rangeStart, rangeEnd, busy,
         dayStart: dw.dayStart, dayEnd: dw.dayEnd,
         workBands: getWorkBands(),
         offDateSet: getOffDateSet(),
         minMinutes: parseInt($("minSlot").value, 10),
+        bufferMin: parseInt($("bufferMin").value, 10) || 0,
         allDayBusyDates: allDayDates,
-      });
+      }).filter((d) => showDaySet.has(d.date.getDay()));
+      if (!days.length) throw new Error("出す曜日がこの期間にありません。「1日の時間帯」で曜日を選んでください。");
       lastDays = days;
       const pageCount = draw(days, rangeStart, rangeEnd, dw, holidays);
       const total = days.reduce((n, d) => n + d.slots.length, 0);
@@ -570,6 +614,7 @@
       list.appendChild(wrap);
       window.Renderer.render(cv, pageDays, {
         title: $("title").value,
+        memo: $("memo").value,
         rangeStart, rangeEnd,
         layout: $("layout").value,
         theme: $("theme").value,
@@ -621,10 +666,147 @@
     }
   }
 
+  // ---------- 文字でコピー（LINE・メールに貼る用） ----------
+  function slotHM(h) {
+    const next = h >= 24 ? "翌" : "";
+    const t = Math.round((h % 24) * 60);
+    return `${next}${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  }
+  function buildText(days) {
+    const lines = [$("title").value.trim() || "空き時間のご案内"];
+    const memo = $("memo").value.trim();
+    if (memo) lines.push(memo);
+    lines.push("");
+    const withSlots = days.filter((d) => d.slots.length);
+    if (!withSlots.length) lines.push("この期間に空き時間はありません。");
+    withSlots.forEach((d) => {
+      const dt = d.date;
+      lines.push(`${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ` +
+        d.slots.map((s) => `${slotHM(s.sh)}〜${slotHM(s.eh)}`).join("、"));
+    });
+    return lines.join("\n");
+  }
+  async function copyText() {
+    if (!lastDays) return;
+    const text = buildText(lastDays);
+    let ok = false;
+    try {
+      await Promise.race([navigator.clipboard.writeText(text), new Promise((_, rj) => setTimeout(() => rj(new Error("timeout")), 1500))]);
+      ok = true;
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e2) {}
+      ta.remove();
+    }
+    setStatus(ok ? "空き時間を文字でコピーしました。LINEやメールに貼り付けられます。" : "コピーできませんでした。", !ok);
+  }
+
+  // ---------- 設定の組み合わせ（相手ごとの題名・時間帯・見た目などを名前をつけて保存） ----------
+  // 仕事の時間帯・休みの日は自分の予定なので含めない。
+  const PRESET_KEY = "ft_preset_v1";
+  function loadPresets() {
+    try { const a = JSON.parse(localStorage.getItem(PRESET_KEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function savePresets(a) { try { localStorage.setItem(PRESET_KEY, JSON.stringify(a)); } catch (e) {} }
+  function selectedCalIds() {
+    if (calendars.length) return calendars.filter((c) => c.selected).map((c) => c.id).sort();
+    try { const a = JSON.parse(localStorage.getItem(CAL_KEY)); return Array.isArray(a) ? a.slice().sort() : null; } catch (e) { return null; }
+  }
+  function snapshot() {
+    const set = {};
+    SET_IDS.forEach((id) => { const el = $(id); set[id] = el.type === "checkbox" ? el.checked : el.value; });
+    return { set, day: getDayWindow(), cals: selectedCalIds() };
+  }
+  function sameSnap(a, b) {
+    const norm = (x) => JSON.stringify({ set: x.set, day: x.day, cals: x.cals || null });
+    return norm(a) === norm(b);
+  }
+  function applyPreset(p) {
+    const sn = p.snap;
+    SET_IDS.forEach((id) => {
+      if (sn.set[id] == null) return;
+      const el = $(id);
+      if (el.type === "checkbox") el.checked = sn.set[id]; else el.value = sn.set[id];
+    });
+    $("dayStart").value = sn.day.dayStart; $("dayEnd").value = sn.day.dayEnd;
+    if (sn.cals) {
+      if (calendars.length) { calendars.forEach((c) => (c.selected = sn.cals.includes(c.id))); renderCalendars(); saveCals(); }
+      else try { localStorage.setItem(CAL_KEY, JSON.stringify(sn.cals)); } catch (e) {}
+    }
+    saveSettings(); saveDayWindow();
+    renderShowDays(); renderPresets(); updateTiles();
+    setStatus(`「${p.name}」の設定にしました。`);
+  }
+  function addPreset() {
+    const name = (prompt("この組み合わせの名前（例：保護者向け）") || "").trim();
+    if (!name) return;
+    const a = loadPresets();
+    const i = a.findIndex((p) => p.name === name);
+    if (i >= 0 && !confirm(`「${name}」を今の設定で上書きしますか？`)) return;
+    const item = { name, snap: snapshot() };
+    if (i >= 0) a[i] = item; else a.push(item);
+    savePresets(a); renderPresets();
+    setStatus(`「${name}」を保存しました。`);
+  }
+  function renderPresets() {
+    const a = loadPresets(), bar = $("presetBar");
+    if (!bar) return;
+    const cur = snapshot();
+    bar.innerHTML = "";
+    a.forEach((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip preset" + (sameSnap(p.snap, cur) ? " on" : "");
+      b.textContent = p.name;
+      b.onclick = () => applyPreset(p);
+      bar.appendChild(b);
+    });
+    const add = document.createElement("button");
+    add.type = "button"; add.className = "chip preset-add"; add.textContent = "＋ 今の設定を保存";
+    add.onclick = addPreset;
+    bar.appendChild(add);
+    if (a.length) {
+      const ed = document.createElement("button");
+      ed.type = "button"; ed.className = "chip preset-add"; ed.textContent = "編集";
+      ed.onclick = () => { renderPresetList(); $("sheetPreset").showModal(); };
+      bar.appendChild(ed);
+    }
+  }
+  function renderPresetList() {
+    const box = $("presetList"), a = loadPresets();
+    box.innerHTML = "";
+    if (!a.length) { $("sheetPreset").close(); return; }
+    a.forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "preset-row";
+      row.innerHTML = `<input type="text" value="${escapeHtml(p.name)}" maxlength="20" />
+        <button type="button" class="btn btn-ghost small" data-act="over">今の設定で上書き</button>
+        <button type="button" class="del" title="削除">×</button>`;
+      const inp = row.querySelector("input");
+      inp.onchange = () => {
+        const v = inp.value.trim(); const b = loadPresets();
+        if (!v) { inp.value = b[i].name; return; }
+        b[i].name = v; savePresets(b); renderPresets();
+      };
+      row.querySelector('[data-act="over"]').onclick = () => {
+        const b = loadPresets(); b[i].snap = snapshot(); savePresets(b); renderPresets();
+        setStatus(`「${b[i].name}」を今の設定で上書きしました。`);
+      };
+      row.querySelector(".del").onclick = () => {
+        const b = loadPresets();
+        if (!confirm(`「${b[i].name}」を削除しますか？`)) return;
+        b.splice(i, 1); savePresets(b); renderPresets(); renderPresetList();
+      };
+      box.appendChild(row);
+    });
+  }
+
   // ---------- 設定の引き継ぎ（端末どうしでコピー＆貼り付け） ----------
   // 引き継ぐのは設定だけ。ログイン情報（トークン・アカウント）は含めない。
   const SYNC_PREFIX = "FTSET1:";
-  function syncKeys() { return [WORK_KEY, OFF_KEY, DAY_KEY, CAL_KEY, SET_KEY]; }
+  function syncKeys() { return [WORK_KEY, OFF_KEY, DAY_KEY, CAL_KEY, SET_KEY, PRESET_KEY]; }
   function toB64(str) {
     let bin = "";
     new TextEncoder().encode(str).forEach((c) => (bin += String.fromCharCode(c)));

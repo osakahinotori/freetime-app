@@ -202,7 +202,7 @@ input[type="checkbox"] {
 .exclude-row span { color: var(--muted); font-weight: 700; }
 .exclude-row input[type="time"], .exclude-row input[type="date"] { width: auto; flex: 1; }
 .subhead { font-size: .95rem; margin: 20px 0 4px; color: var(--navy); font-weight: 800; }
-.exclude-row .del {
+.exclude-row .del, .preset-row .del {
   background: var(--silver-100);
   border: none;
   color: var(--muted);
@@ -214,7 +214,7 @@ input[type="checkbox"] {
   flex: none;
   transition: background .15s, color .15s;
 }
-.exclude-row .del:hover { background: #fde2e7; color: var(--red); }
+.exclude-row .del:hover, .preset-row .del:hover { background: #fde2e7; color: var(--red); }
 
 .inline-opt { display: flex; align-items: center; gap: 8px; font-size: .9rem; margin-top: 14px; color: var(--ink); font-weight: 600; }
 .inline-opt select { width: auto; }
@@ -303,3 +303,15 @@ dialog.sheet::backdrop { background: rgba(0, 26, 53, .45); }
 .sheet-head h2 { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--navy); text-wrap: balance; }
 .sheet-body { padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0)); }
 html:has(dialog[open]) { overflow: hidden; }
+
+/* 設定の組み合わせ（相手ごと）：タイルの上に並べる */
+.preset-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.preset-bar .chip { min-height: 40px; padding: 8px 14px; }
+.preset-bar .preset-add { background: #fff; border: 1px dashed var(--silver); color: var(--muted); }
+.preset-bar .preset-add:hover { background: var(--silver-100); }
+.preset-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.preset-row input { flex: 1; min-width: 0; }
+.preset-row .btn { flex: none; white-space: nowrap; }
+.show-dow { margin-top: 8px; }
+#resultCard .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#resultCard #downloadBtn { grid-column: 1 / -1; }
